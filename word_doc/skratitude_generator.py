@@ -1,14 +1,16 @@
+from io import BytesIO
 from pathlib import Path
 
 import docx
 import docx.enum.table as table_enum
+from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches, Mm, Pt, RGBColor
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 import word_doc.colors as COLORS
 import word_doc.helpers as helpers
-from word_doc.helpers import A5PageDimensions
+from word_doc.helpers import A5PageDimensions, HardcoverCoverDimensions
 
 
 class JournalGenerator:
@@ -34,8 +36,8 @@ class JournalGenerator:
         style_normal.font.size = Pt(11)
         style_normal.font.color.rgb = COLORS.CHARCOAL
 
-    def add_full_page_image(self, image_path: Path):
-        """Add a local JPG image that fills an entire dedicated A5 page."""
+    def add_hardcover_cover_pages(self, image_path: Path):
+        """Create separate front, back, and spine pages for a hardcover cover."""
         image_file = Path(image_path).expanduser()
 
         if not image_file.exists():
@@ -47,36 +49,148 @@ class JournalGenerator:
         with Image.open(image_file) as source:
             if source.format not in {"JPEG", "JPG"}:
                 raise ValueError("The selected file is not a valid JPG image.")
+            front_art = source.convert("RGB")
 
-        section = self.journal.sections[-1]
+        canvas_dpi = 300
+        panel_width_in = A5PageDimensions.WIDTH_MM / 25.4
+        cover_height_in = A5PageDimensions.HEIGHT_MM / 25.4
+        panel_width_px = round(panel_width_in * canvas_dpi)
+        spine_width_px = round(HardcoverCoverDimensions.SPINE_PAGE_WIDTH_IN * canvas_dpi)
+        canvas_height_px = round(cover_height_in * canvas_dpi)
+        spine_page_height_in = HardcoverCoverDimensions.PAGE_HEIGHT_IN
+        spine_page_height_px = round(spine_page_height_in * canvas_dpi)
+        spine_trim_height_px = canvas_height_px
+        background_color = (232, 223, 216)
+        base = Image.new("RGB", (panel_width_px, spine_page_height_px), background_color)
+        noise = Image.effect_noise(base.size, 13)
+        textured_background = Image.merge(
+            "RGB",
+            tuple(ImageChops.add(channel, noise, offset=-128) for channel in base.split()),
+        )
+        cover_background = textured_background.crop((0, 0, panel_width_px, canvas_height_px))
+        front_page = cover_background.copy()
 
-        body = self.journal._body._body
-        has_document_content = any(
-            child.tag.endswith(("}p", "}tbl"))
-            and (child.tag.endswith("}tbl") or child.text or len(child) > 0)
-            for child in body
+        front_panel_size = (panel_width_px, canvas_height_px)
+        fitted_art = ImageOps.contain(
+            front_art,
+            front_panel_size,
+            method=Image.Resampling.LANCZOS,
+        )
+        fitted_art = fitted_art.filter(
+            ImageFilter.UnsharpMask(radius=1.5, percent=125, threshold=3)
+        )
+        art_position = (
+            (front_panel_size[0] - fitted_art.width) // 2,
+            (front_panel_size[1] - fitted_art.height) // 2,
+        )
+        feather_px = round(HardcoverCoverDimensions.FRONT_EDGE_FEATHER_IN * canvas_dpi)
+        art_width, art_height = fitted_art.size
+        horizontal_mask = Image.new("L", (art_width, 1))
+        horizontal_mask.putdata(
+            [
+                min(255, round(255 * min(x, art_width - 1 - x) / feather_px))
+                for x in range(art_width)
+            ]
+        )
+        vertical_mask = Image.new("L", (1, art_height))
+        vertical_mask.putdata(
+            [
+                min(255, round(255 * min(y, art_height - 1 - y) / feather_px))
+                for y in range(art_height)
+            ]
+        )
+        alpha_mask = ImageChops.darker(
+            horizontal_mask.resize(fitted_art.size),
+            vertical_mask.resize(fitted_art.size),
+        )
+        front_page.paste(
+            fitted_art,
+            art_position,
+            alpha_mask,
         )
 
-        section.page_width = Mm(A5PageDimensions.WIDTH_MM)
-        section.page_height = Mm(A5PageDimensions.HEIGHT_MM)
-        section.top_margin = Mm(0)
-        section.bottom_margin = Mm(0)
-        section.left_margin = Mm(0)
-        section.right_margin = Mm(0)
+        spine_page = textured_background.crop((0, 0, spine_width_px, spine_page_height_px))
+        spine_text = ""
+        if spine_text:
+            font_path = r"C:\Windows\Fonts\georgiab.ttf"
+            reference_font = ImageFont.truetype(font_path, 100)
+            reference_bbox = reference_font.getbbox(spine_text)
+            reference_width = (reference_bbox[2] - reference_bbox[0]) + 1
+            reference_height = (reference_bbox[3] - reference_bbox[1]) + 1
+            font_size = int(
+                min(
+                    spine_width_px * 0.8 / reference_height,
+                    spine_trim_height_px * 0.8 / reference_width,
+                )
+                * 100
+            )
+            spine_font = ImageFont.truetype(font_path, font_size)
+            text_bbox = spine_font.getbbox(spine_text)
+            text_image = Image.new(
+                "RGBA",
+                (text_bbox[2] - text_bbox[0], text_bbox[3] - text_bbox[1]),
+                (0, 0, 0, 0),
+            )
+            ImageDraw.Draw(text_image).text(
+                (-text_bbox[0], -text_bbox[1]),
+                spine_text,
+                font=spine_font,
+                fill=(45, 49, 46, 255),
+            )
+            rotated_text = text_image.rotate(90, expand=True)
+            spine_page.paste(
+                rotated_text,
+                (
+                    (spine_width_px - rotated_text.width) // 2,
+                    (canvas_height_px - rotated_text.height) // 2,
+                ),
+                rotated_text,
+            )
 
-        paragraph = self.journal.add_paragraph()
-        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        paragraph.paragraph_format.space_before = Pt(0)
-        paragraph.paragraph_format.space_after = Pt(0)
-        paragraph.paragraph_format.line_spacing = 1
-
-        run = paragraph.add_run()
-        run.add_picture(
-            str(image_file),
-            width=Mm(A5PageDimensions.WIDTH_MM),
-            height=Mm(A5PageDimensions.HEIGHT_MM),
+        cover_pages = (
+            (front_page, panel_width_in, cover_height_in),
+            (cover_background.copy(), panel_width_in, cover_height_in),
+            (
+                spine_page,
+                HardcoverCoverDimensions.SPINE_PAGE_WIDTH_IN,
+                spine_page_height_in,
+            ),
         )
-        run.add_break()
+        for index, (page_image, page_width_in, page_height_in) in enumerate(cover_pages):
+            page_section = (
+                self.journal.sections[-1]
+                if index == 0
+                else self.journal.add_section(WD_SECTION.NEW_PAGE)
+            )
+            page_section.page_width = Inches(page_width_in)
+            page_section.page_height = Inches(page_height_in)
+            page_section.top_margin = Mm(0)
+            page_section.bottom_margin = Mm(0)
+            page_section.left_margin = Mm(0)
+            page_section.right_margin = Mm(0)
+
+            image_stream = BytesIO()
+            page_image.save(image_stream, format="PNG", dpi=(canvas_dpi, canvas_dpi))
+            image_stream.seek(0)
+
+            paragraph = self.journal.add_paragraph()
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            paragraph.paragraph_format.space_before = Pt(0)
+            paragraph.paragraph_format.space_after = Pt(0)
+            paragraph.paragraph_format.line_spacing = 1
+            paragraph.add_run().add_picture(
+                image_stream,
+                width=Inches(page_width_in),
+                height=Inches(page_height_in),
+            )
+
+        body_section = self.journal.add_section(WD_SECTION.NEW_PAGE)
+        body_section.page_width = Mm(A5PageDimensions.WIDTH_MM)
+        body_section.page_height = Mm(A5PageDimensions.HEIGHT_MM)
+        body_section.top_margin = Mm(A5PageDimensions.TOP_MARGIN_MM)
+        body_section.bottom_margin = Mm(A5PageDimensions.BOTTOM_MARGIN_MM)
+        body_section.left_margin = Mm(A5PageDimensions.LEFT_MARGIN_MM)
+        body_section.right_margin = Mm(A5PageDimensions.RIGHT_MARGIN_MM)
 
     def add_new_section(
         self, left: int = 10, right: int = 10, top: int = 10, bottom: int = 10
@@ -140,8 +254,8 @@ class JournalGenerator:
             row = meta_tbl.rows[index]
             row.height = Pt(28)
             c0, c1 = row.cells[0], row.cells[1]
-            c0.width = Mm(A5PageDimensions.WIDTH_MM - 30)
-            c1.width = Mm(A5PageDimensions.WIDTH_MM - 30)
+            c0.width = Mm(A5PageDimensions.WIDTH_MM / 2 - 15)
+            c1.width = Mm(A5PageDimensions.WIDTH_MM / 2 - 15)
             c0.vertical_alignment = table_enum.WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
             c1.vertical_alignment = table_enum.WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
             helpers.set_cell_bottom_border_only(c1, color=COLORS.HEX_BORDER, sz="4")
@@ -331,6 +445,55 @@ class JournalGenerator:
 
         self.journal.add_page_break()
 
+    def add_identity_page(self):
+        section = self.add_new_section()
+
+        # Top Heading Bar
+        top_bar = self.journal.add_table(rows=1, cols=1)
+        top_bar.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
+
+        tb_identity = top_bar.rows[0].cells[0]
+        tb_identity.width = Inches(6.8)
+
+        p_date = tb_identity.paragraphs[0]
+        p_date.paragraph_format.space_after = Pt(0)
+        p_date.paragraph_format.space_before = Pt(0)
+        p_date.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r_d1 = p_date.add_run("SELF-ASSESSMENT")
+        r_d1.font.name = "Calibri"
+        r_d1.font.bold = True
+        r_d1.font.size = Pt(18)
+        r_d1.font.color.rgb = COLORS.SAGE_DARK
+
+        helpers.add_section_heading(
+            self.journal,
+            "Biggest Challenge",
+            "Identify your biggest challenge on a day-to-day basis, or something that is on your mind often.",
+        )
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=False)
+        helpers.add_spacer_paragraph(self.journal)
+
+        helpers.add_section_heading(
+            self.journal,
+            "Identity Statement",
+            "Create a statement that remedies the above challenge. Use this statement in this journal, and stick with it until it becomes true.",
+        )
+        helpers.add_writing_lines(self.journal, num_lines=4, line_spacing_pt=18, numbered=False)
+        helpers.add_spacer_paragraph(self.journal)
+
+        helpers.add_section_heading(
+            self.journal,
+            "Obstacles",
+            "What might stop you from writing in this journal (morning / night)?",
+        )
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
+        helpers.add_spacer_paragraph(self.journal)
+
+        helpers.add_section_heading(
+            self.journal, "Actions", "What actions can you take to overcome the above obstacles?"
+        )
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
+
     def add_mindfulness_page(self):
         section = self.add_new_section()
 
@@ -398,20 +561,59 @@ class JournalGenerator:
         helpers.add_spacer_paragraph(self.journal)
 
         # Highlights / Evening Section
+        evening_box = self.journal.add_table(rows=1, cols=1)
+        evening_box.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
+        evening_box.autofit = False
+        evening_width_mm = A5PageDimensions.WIDTH_MM
+        evening_content_width_mm = (
+            evening_width_mm - A5PageDimensions.LEFT_MARGIN_MM - A5PageDimensions.RIGHT_MARGIN_MM
+        )
+        evening_width = Mm(evening_width_mm)
+        helpers.set_table_width(evening_box, evening_width_mm)
+        evening_box.columns[0].width = evening_width
+        helpers.set_table_borders(evening_box, val="nil")
+        evening_cell = evening_box.cell(0, 0)
+        evening_cell.width = evening_width
+        helpers.set_cell_margins(
+            evening_cell,
+            top=0,
+            bottom=0,
+            left=Mm(A5PageDimensions.LEFT_MARGIN_MM).twips,
+            right=Mm(A5PageDimensions.RIGHT_MARGIN_MM).twips,
+        )
+        empty_paragraph = evening_cell.paragraphs[0]
+
         helpers.add_section_heading(
-            self.journal,
+            evening_cell,
             "Highlights\t\t\t\t\t\t\t\t             ☾",
             "What brought me happiness and meaning today?",
         )
+        evening_cell._tc.remove(empty_paragraph._p)
+        evening_cell.paragraphs[0].paragraph_format.space_before = Pt(0)
+        evening_cell.paragraphs[0].paragraph_format.space_after = Pt(0)
 
-        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
+        helpers.add_writing_lines(
+            evening_cell,
+            num_lines=3,
+            line_spacing_pt=18,
+            numbered=True,
+            spacer=False,
+            line_width_mm=evening_content_width_mm,
+        )
 
         helpers.add_section_heading(
-            self.journal,
+            evening_cell,
             "Reflections",
             "What challenged me today, and what did I learn?",
         )
-        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
+        helpers.add_writing_lines(
+            evening_cell,
+            num_lines=3,
+            line_spacing_pt=18,
+            numbered=True,
+            spacer=False,
+            line_width_mm=evening_content_width_mm,
+        )
 
         self.journal.add_page_break()
 
@@ -497,13 +699,13 @@ if __name__ == "__main__":
 
     # Journal Init and Cover Page
     journal = JournalGenerator()
-    cover_img = Path(r"C:\Users\harry\git_projects\skratitude\Skratitude-cover-4.jpg")
-    journal.add_full_page_image(cover_img)
+    cover_img = Path(r"C:\Users\harry\git_projects\skratitude\Skratitude-cover-7.jpg")
+    journal.add_hardcover_cover_pages(cover_img)
 
     # Intro Page
     journal.add_cover_page()
 
-    # TODO HARRY: Add a page for identity statement at the beginning.
+    journal.add_identity_page()
 
     # TODO HARRY: Add more up-front planning pages at the front?
     # Goal-Setting Page
@@ -513,11 +715,11 @@ if __name__ == "__main__":
     # journal.add_weekly_reflection_page()
 
     # Mindfulness Page
-    for i in range(0, 5):
+    for i in range(0, 240):
         journal.add_mindfulness_page()
 
     # Open Free-Writing Space
-    for i in range(0, 5):
+    for i in range(0, 4):
         journal.add_notes_page()
 
     output_filename = "Mindfulness_Journal_Template.docx"
