@@ -2,13 +2,13 @@
 Helper functions for XML styling
 """
 
-from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT
-from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT, WD_TABLE_ALIGNMENT
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
 from docx.shared import Mm, Pt
 
 import word_doc.colors as COLORS
+
 
 class A5PageDimensions:
     WIDTH_MM = 148
@@ -70,12 +70,12 @@ def set_cell_bottom_border_only(cell, color=COLORS.HEX_BORDER, sz="4"):
 
 def add_section_heading(doc, text, subtitle=None):
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(14)
-    p.paragraph_format.space_after = Pt(2 if subtitle else 6)
+    p.paragraph_format.space_before = Pt(4)
+    p.paragraph_format.space_after = Pt(0)
     p.paragraph_format.keep_with_next = True
     run = p.add_run(text.upper())
     run.font.name = "Calibri"
-    run.font.size = Pt(11.5)
+    run.font.size = Pt(10.5)
     run.font.bold = True
     run.font.color.rgb = COLORS.SAGE_DARK
 
@@ -102,18 +102,29 @@ def add_section_heading(doc, text, subtitle=None):
         r_sub.font.color.rgb = COLORS.MUTED_GRAY
 
 
-def add_writing_lines(container, num_lines=3, line_spacing_pt=24):
+def add_writing_lines(container, num_lines=3, line_spacing_pt=24, numbered=False):
     tbl = container.add_table(rows=num_lines, cols=1)
     tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
     tbl.autofit = False
-    for row in tbl.rows:
+    for line_number, row in enumerate(tbl.rows, start=1):
         row.height = Pt(line_spacing_pt)
         cell = row.cells[0]
         cell.width = Mm(A5PageDimensions.WIDTH_MM - 30)
+        cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
         set_cell_bottom_border_only(cell, color=COLORS.HEX_BORDER, sz="4")
-        set_cell_margins(cell, top=40, bottom=20, left=40, right=40)
+        set_cell_margins(cell, top=0, bottom=15, left=40, right=40)
         p = cell.paragraphs[0]
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
-        r = p.add_run("")
+        r = p.add_run(f"{line_number}. " if numbered else "")
         r.font.size = Pt(10)
+
+    add_spacer_paragraph(container)
+
+
+def add_spacer_paragraph(container, space_before_pt=0, space_after_pt=0, line_spacing_pt=8):
+    # Spacer paragraph
+    gap = container.add_paragraph()
+    gap.paragraph_format.space_before = Pt(space_before_pt)
+    gap.paragraph_format.space_after = Pt(space_after_pt)
+    gap.paragraph_format.line_spacing = Pt(line_spacing_pt)

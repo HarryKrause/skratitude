@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import docx
-from docx.enum.table import WD_ALIGN_VERTICAL, WD_TABLE_ALIGNMENT, WD_CELL_VERTICAL_ALIGNMENT
+import docx.enum.table as table_enum
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Inches, Mm, Pt, RGBColor
 from PIL import Image
@@ -31,7 +31,7 @@ class JournalGenerator:
         # Set default Normal font
         style_normal = self.journal.styles["Normal"]
         style_normal.font.name = "Georgia"
-        style_normal.font.size = Pt(10.5)
+        style_normal.font.size = Pt(11)
         style_normal.font.color.rgb = COLORS.CHARCOAL
 
     def add_full_page_image(self, image_path: Path):
@@ -71,7 +71,11 @@ class JournalGenerator:
         paragraph.paragraph_format.line_spacing = 1
 
         run = paragraph.add_run()
-        run.add_picture(str(image_file), width=Mm(A5PageDimensions.WIDTH_MM), height=Mm(A5PageDimensions.HEIGHT_MM))
+        run.add_picture(
+            str(image_file),
+            width=Mm(A5PageDimensions.WIDTH_MM),
+            height=Mm(A5PageDimensions.HEIGHT_MM),
+        )
         run.add_break()
 
     def add_new_section(
@@ -98,7 +102,7 @@ class JournalGenerator:
 
         # Quote Box on Cover
         quote_tbl = self.journal.add_table(rows=1, cols=1)
-        quote_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        quote_tbl.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
         q_cell = quote_tbl.cell(0, 0)
         q_cell.width = Inches(5.4)
         helpers.set_cell_background(q_cell, COLORS.HEX_CREAM)
@@ -130,7 +134,7 @@ class JournalGenerator:
         p_bot_spacer.paragraph_format.space_before = Pt(130)
 
         meta_tbl = self.journal.add_table(rows=2, cols=2)
-        meta_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        meta_tbl.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
         meta_fields = ["THIS JOURNAL BELONGS TO:", "DATE STARTED:"]
         for index, label in enumerate(meta_fields):
             row = meta_tbl.rows[index]
@@ -138,8 +142,8 @@ class JournalGenerator:
             c0, c1 = row.cells[0], row.cells[1]
             c0.width = Mm(A5PageDimensions.WIDTH_MM - 30)
             c1.width = Mm(A5PageDimensions.WIDTH_MM - 30)
-            c0.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
-            c1.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+            c0.vertical_alignment = table_enum.WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
+            c1.vertical_alignment = table_enum.WD_CELL_VERTICAL_ALIGNMENT.BOTTOM
             helpers.set_cell_bottom_border_only(c1, color=COLORS.HEX_BORDER, sz="4")
 
             p0 = c0.paragraphs[0]
@@ -177,7 +181,7 @@ class JournalGenerator:
 
         # Core Values & Word of the Season Box
         val_tbl = self.journal.add_table(rows=1, cols=2)
-        val_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        val_tbl.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
         helpers.set_table_borders(val_tbl, color=COLORS.HEX_BORDER, sz="4")
 
         c_left, c_right = val_tbl.rows[0].cells[0], val_tbl.rows[0].cells[1]
@@ -227,7 +231,7 @@ class JournalGenerator:
         )
 
         goal_tbl = self.journal.add_table(rows=5, cols=3)
-        goal_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        goal_tbl.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
         helpers.set_table_borders(goal_tbl, color=COLORS.HEX_BORDER, sz="4")
 
         headers = ["LIFE PILLAR", "MY INTENTION / GOAL", "SMALL MINDFUL STEP THIS WEEK"]
@@ -240,7 +244,7 @@ class JournalGenerator:
             cell.width = col_widths[i]
             helpers.set_cell_background(cell, COLORS.HEX_SAGE_LIGHT)
             helpers.set_cell_margins(cell, top=80, bottom=80, left=100, right=100)
-            cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
+            cell.vertical_alignment = table_enum.WD_ALIGN_VERTICAL.CENTER
             p = cell.paragraphs[0]
             p.paragraph_format.space_after = Pt(0)
             r = p.add_run(h_text)
@@ -302,7 +306,7 @@ class JournalGenerator:
         )
 
         aff_tbl = self.journal.add_table(rows=1, cols=1)
-        aff_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        aff_tbl.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
         helpers.set_table_borders(aff_tbl, color=COLORS.HEX_BORDER, sz="4")
         ac = aff_tbl.cell(0, 0)
         ac.width = Inches(6.8)
@@ -332,166 +336,82 @@ class JournalGenerator:
 
         # Top Date & Mood Bar
         top_bar = self.journal.add_table(rows=1, cols=2)
-        top_bar.alignment = WD_TABLE_ALIGNMENT.CENTER
-        helpers.set_table_borders(top_bar, color=COLORS.HEX_BORDER, sz="4")
+        top_bar.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
 
         tb_left, tb_right = top_bar.rows[0].cells[0], top_bar.rows[0].cells[1]
         tb_left.width = Inches(3.4)
         tb_right.width = Inches(3.4)
-        helpers.set_cell_background(tb_left, COLORS.HEX_SAGE_LIGHT)
-        helpers.set_cell_background(tb_right, COLORS.HEX_SAGE_LIGHT)
-        helpers.set_cell_margins(tb_left, top=100, bottom=100, left=140, right=140)
-        helpers.set_cell_margins(tb_right, top=100, bottom=100, left=140, right=140)
 
         p_date = tb_left.paragraphs[0]
         p_date.paragraph_format.space_after = Pt(0)
+        p_date.paragraph_format.space_before = Pt(0)
         r_d1 = p_date.add_run("DATE: ")
         r_d1.font.name = "Calibri"
         r_d1.font.bold = True
-        r_d1.font.size = Pt(10.5)
+        r_d1.font.size = Pt(11)
         r_d1.font.color.rgb = COLORS.SAGE_DARK
-        r_d2 = p_date.add_run("[Day, Month DD, YYYY]")
-        r_d2.font.size = Pt(10)
-        r_d2.font.color.rgb = COLORS.CHARCOAL
 
-        p_mood = tb_right.paragraphs[0]
-        p_mood.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        p_mood.paragraph_format.space_after = Pt(0)
-        r_m1 = p_mood.add_run("ENERGY / MOOD: ")
+        p_morning = tb_right.paragraphs[0]
+        p_morning.paragraph_format.space_after = Pt(0)
+        p_morning.paragraph_format.space_before = Pt(0)
+        p_morning.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        r_morn = p_morning.add_run("☀")
+        r_morn.font.name = "Georgia"
+        r_morn.font.size = Pt(11)
+        r_morn.font.bold = True
+        r_morn.font.color.rgb = COLORS.SAGE_DARK
+        helpers.add_spacer_paragraph(self.journal)
+
+        # Daily Energy / Mood
+        quote_box = self.journal.add_table(rows=1, cols=1)
+        quote_box.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
+        helpers.set_table_borders(quote_box, color=COLORS.HEX_SAGE_LIGHT, sz="6")
+        abc = quote_box.cell(0, 0)
+        abc.width = Inches(6.8)
+        helpers.set_cell_margins(abc, top=100, bottom=100, left=140, right=140)
+
+        p_ab2 = abc.paragraphs[0]
+        p_ab2.paragraph_format.space_before = Pt(0)
+        p_ab2.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        p_ab2.paragraph_format.space_after = Pt(0)
+        r_m1 = p_ab2.add_run("ENERGY\n")
         r_m1.font.name = "Calibri"
         r_m1.font.bold = True
-        r_m1.font.size = Pt(10.5)
+        r_m1.font.size = Pt(11)
         r_m1.font.color.rgb = COLORS.SAGE_DARK
-        r_m2 = p_mood.add_run("☐ Calm   ☐ Energized   ☐ Tired   ☐ Anxious   ☐ Grateful")
+        r_m2 = p_ab2.add_run(
+            "☐ Calm   ☐ Energized   ☐ Tired   ☐ Anxious   ☐ Grateful   ☐ Skratty    ☐ Other: ___________"
+        )
         r_m2.font.name = "Calibri"
         r_m2.font.size = Pt(9.5)
         r_m2.font.color.rgb = COLORS.CHARCOAL
 
-        # MORNING SECTION
-        p_morn = self.journal.add_paragraph()
-        p_morn.paragraph_format.space_before = Pt(14)
-        p_morn.paragraph_format.space_after = Pt(6)
-        r_morn = p_morn.add_run("☀  MORNING GROUNDING & INTENTION")
-        r_morn.font.name = "Georgia"
-        r_morn.font.size = Pt(13)
-        r_morn.font.bold = True
-        r_morn.font.color.rgb = COLORS.SAGE_DARK
-
-        # Daily Affirmation Callout
-        aff_box = self.journal.add_table(rows=1, cols=1)
-        aff_box.alignment = WD_TABLE_ALIGNMENT.CENTER
-        helpers.set_table_borders(aff_box, color=COLORS.HEX_GOLD_ACCENT, sz="6")
-        abc = aff_box.cell(0, 0)
-        abc.width = Inches(6.8)
-        helpers.set_cell_background(abc, COLORS.HEX_CREAM)
-        helpers.set_cell_margins(abc, top=100, bottom=100, left=140, right=140)
-
-        p_ab1 = abc.paragraphs[0]
-        p_ab1.paragraph_format.space_after = Pt(3)
-        r_ab1 = p_ab1.add_run("TODAY'S AFFIRMATION")
-        r_ab1.font.name = "Calibri"
-        r_ab1.font.size = Pt(9.5)
-        r_ab1.font.bold = True
-        r_ab1.font.color.rgb = COLORS.SAGE_DARK
-
-        p_ab2 = abc.add_paragraph()
-        p_ab2.paragraph_format.space_after = Pt(0)
-        r_ab2 = p_ab2.add_run(
-            "“I am grounded in the present moment, and I trust myself to navigate today with clarity and ease.”"
-        )
-        r_ab2.font.size = Pt(10.5)
-        r_ab2.font.italic = True
-        r_ab2.font.color.rgb = COLORS.CHARCOAL
-
         # Morning Prompts
-        helpers.add_section_heading(self.journal, "Three Things I Am Grateful For Today")
-        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=22)
+        helpers.add_section_heading(self.journal, "Appreciations", "What am I grateful for today?")
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
+
+        helpers.add_section_heading(
+            self.journal, "Priorities", "What would make today feel fulfilling?"
+        )
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
+
+        helpers.add_spacer_paragraph(self.journal)
+
+        # Highlights / Evening Section
+        helpers.add_section_heading(
+            self.journal,
+            "Highlights\t\t\t\t\t\t\t\t             ☾",
+            "What brought me happiness and meaning today?",
+        )
+
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
 
         helpers.add_section_heading(
             self.journal,
-            "Today's Mindful Focus & Top Priorities",
-            "What would make today feel purposeful and aligned?",
+            "Reflections",
+            "What challenged me today, and what did I learn?",
         )
-        prio_tbl = self.journal.add_table(rows=3, cols=2)
-        prio_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        helpers.set_table_borders(prio_tbl, color=COLORS.HEX_BORDER, sz="4")
-        for i in range(3):
-            row = prio_tbl.rows[i]
-            row.height = Pt(24)
-            c0, c1 = row.cells[0], row.cells[1]
-            c0.width = Inches(0.45)
-            c1.width = Inches(6.35)
-            helpers.set_cell_margins(c0, top=40, bottom=40, left=60, right=40)
-            helpers.set_cell_margins(c1, top=40, bottom=40, left=80, right=80)
-            p0 = c0.paragraphs[0]
-            p0.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p0.paragraph_format.space_after = Pt(0)
-            r0 = p0.add_run("☐")
-            r0.font.size = Pt(12)
-            r0.font.color.rgb = COLORS.SAGE_MED
-
-            p1 = c1.paragraphs[0]
-            p1.paragraph_format.space_after = Pt(0)
-            r1 = p1.add_run(f"Priority {i+1}: " if i == 0 else "")
-            r1.font.size = Pt(9.5)
-            r1.font.italic = True
-            r1.font.color.rgb = COLORS.MUTED_GRAY
-
-        # EVENING SECTION
-        p_eve = self.journal.add_paragraph()
-        p_eve.paragraph_format.space_before = Pt(18)
-        p_eve.paragraph_format.space_after = Pt(6)
-        r_eve = p_eve.add_run("☾  EVENING REFLECTION & RELEASE")
-        r_eve.font.name = "Georgia"
-        r_eve.font.size = Pt(13)
-        r_eve.font.bold = True
-        r_eve.font.color.rgb = COLORS.SAGE_DARK
-
-        helpers.add_section_heading(
-            self.journal,
-            "Moments of Presence & Joy",
-            "When did I feel most connected, peaceful, or engaged today?",
-        )
-        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=22)
-
-        helpers.add_section_heading(
-            self.journal,
-            "Gentle Self-Inquiry",
-            "What challenged me today, and what can I release before rest?",
-        )
-        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=22)
-
-        # Mindful Habit Check-in Footer Table
-        p_hab_lbl = self.journal.add_paragraph()
-        p_hab_lbl.paragraph_format.space_before = Pt(12)
-        p_hab_lbl.paragraph_format.space_after = Pt(4)
-        r_hl = p_hab_lbl.add_run("DAILY MINDFUL RITUALS CHECK-IN")
-        r_hl.font.name = "Calibri"
-        r_hl.font.size = Pt(9.5)
-        r_hl.font.bold = True
-        r_hl.font.color.rgb = COLORS.SAGE_DARK
-
-        hab_tbl = self.journal.add_table(rows=1, cols=4)
-        hab_tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
-        helpers.set_table_borders(hab_tbl, color=COLORS.HEX_BORDER, sz="4")
-        habits = [
-            "☐  Stillness / Breathwork",
-            "☐  Mindful Movement",
-            "☐  Screen-Free Break",
-            "☐  Restful Wind-Down",
-        ]
-        for idx, h in enumerate(habits):
-            c = hab_tbl.rows[0].cells[idx]
-            c.width = Inches(1.7)
-            helpers.set_cell_background(c, COLORS.HEX_CREAM)
-            helpers.set_cell_margins(c, top=70, bottom=70, left=80, right=80)
-            p = c.paragraphs[0]
-            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-            p.paragraph_format.space_after = Pt(0)
-            r = p.add_run(h)
-            r.font.name = "Calibri"
-            r.font.size = Pt(9)
-            r.font.color.rgb = COLORS.CHARCOAL
+        helpers.add_writing_lines(self.journal, num_lines=3, line_spacing_pt=18, numbered=True)
 
         self.journal.add_page_break()
 
@@ -517,7 +437,7 @@ class JournalGenerator:
 
         # Two-column reflection grid
         wk_grid = self.journal.add_table(rows=2, cols=2)
-        wk_grid.alignment = WD_TABLE_ALIGNMENT.CENTER
+        wk_grid.alignment = table_enum.WD_TABLE_ALIGNMENT.CENTER
         helpers.set_table_borders(wk_grid, color=COLORS.HEX_BORDER, sz="4")
 
         wk_prompts = [
@@ -567,6 +487,11 @@ class JournalGenerator:
                 r2.font.italic = True
                 r2.font.color.rgb = COLORS.MUTED_GRAY
 
+    def add_notes_page(self):
+        section = self.add_new_section()
+        helpers.add_section_heading(self.journal, "Notes")
+        helpers.add_writing_lines(self.journal, num_lines=25, line_spacing_pt=18)
+
 
 if __name__ == "__main__":
 
@@ -578,22 +503,22 @@ if __name__ == "__main__":
     # Intro Page
     journal.add_cover_page()
 
+    # TODO HARRY: Add a page for identity statement at the beginning.
+
+    # TODO HARRY: Add more up-front planning pages at the front?
     # Goal-Setting Page
-    journal.add_goal_setting_page()
+    # journal.add_goal_setting_page()
+
+    # Weekly Reflection Page
+    # journal.add_weekly_reflection_page()
 
     # Mindfulness Page
-    journal.add_mindfulness_page()
-    
-    # Weekly Reflection Page
-    journal.add_weekly_reflection_page()
+    for i in range(0, 5):
+        journal.add_mindfulness_page()
 
     # Open Free-Writing Space
-    helpers.add_section_heading(
-        journal.journal,
-        "Open Mindful Space",
-        "Unstructured room for stream-of-consciousness thoughts, sketches, or notes.",
-    )
-    helpers.add_writing_lines(journal.journal, num_lines=7, line_spacing_pt=24)
+    for i in range(0, 5):
+        journal.add_notes_page()
 
     output_filename = "Mindfulness_Journal_Template.docx"
     journal.journal.save(output_filename)
